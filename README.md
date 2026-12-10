@@ -94,6 +94,9 @@ app.post('/auth/refresh', async (req, res) => {
 
 // ─── JWT Verification Middleware ─────────────────────────
 // Protects your API routes by verifying JWTs against Central Auth's JWKS.
+// Pass `audience`: Central Auth sets each access token's `aud` to the client ID
+// of the app it was issued for, and without it verification expects
+// `aud` to be the Central Auth URL, so every app token is rejected.
 
 app.use('/api', async (req, res, next) => {
   const token = extractBearerToken(req.headers.authorization)
@@ -104,6 +107,7 @@ app.use('/api', async (req, res, next) => {
 
   const result = await verifyAccessToken(token, {
     centralAuthUrl: process.env.CENTRAL_AUTH_URL!,
+    audience: process.env.CLIENT_ID!, // tokens are issued for your app's client ID
   })
 
   if (!result.success) {
@@ -399,6 +403,7 @@ app.use('/api', async (req, res, next) => {
 
   const result = await verifyAccessToken(token, {
     centralAuthUrl: process.env.CENTRAL_AUTH_URL!,
+    audience: process.env.CLIENT_ID!, // tokens are issued for your app's client ID
   })
   if (!result.success) return res.status(401).json({ error: result.error })
 
@@ -440,6 +445,7 @@ app.use('/api/*', async (c, next) => {
 
   const result = await verifyAccessToken(token, {
     centralAuthUrl: process.env.CENTRAL_AUTH_URL!,
+    audience: process.env.CLIENT_ID!, // tokens are issued for your app's client ID
   })
   if (!result.success) return c.json({ error: result.error }, 401)
 
@@ -478,6 +484,7 @@ fastify.addHook('onRequest', async (request, reply) => {
 
   const result = await verifyAccessToken(token, {
     centralAuthUrl: process.env.CENTRAL_AUTH_URL!,
+    audience: process.env.CLIENT_ID!, // tokens are issued for your app's client ID
   })
   if (!result.success) return reply.code(401).send({ error: result.error })
 

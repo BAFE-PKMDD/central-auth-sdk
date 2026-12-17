@@ -120,7 +120,11 @@ export type VerifyTokenConfig = {
   /**
    * Expected audience (aud) claim.
    * Accepts a single client ID or an allowlist of client IDs.
-   * Defaults to centralAuthUrl if omitted.
+   *
+   * Pass your app's client ID: Central Auth issues each access token with
+   * `aud` set to the client ID of the app it is for. When omitted it defaults
+   * to `centralAuthUrl`, which no app access token carries, so verification
+   * fails. (The `/next` helpers already pass `audience: clientId`.)
    */
   audience?: string | string[]
 

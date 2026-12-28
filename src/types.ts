@@ -112,6 +112,12 @@ export type VerifyTokenConfig = {
   allowExpired?: boolean
 
   /**
+   * With `allowExpired`: how many seconds after its expiry a token is still
+   * accepted. No limit when omitted.
+   */
+  maxExpiredAgeSeconds?: number
+
+  /**
    * Optional pre-created JWKS key set.
    * If omitted, one is created automatically from `centralAuthUrl`.
    */

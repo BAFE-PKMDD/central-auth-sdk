@@ -276,6 +276,12 @@ function handleLogout() {
 |---|---|---|
 | `createJWKS` | `(centralAuthUrl: string) => JWKSKeySet` | Create a JWKS remote key set for JWT verification |
 
+The keys are kept for 10 minutes and then loaded again. If Central Auth cannot be reached at that time, the last loaded keys are used for up to 24 hours, with a new try every 30 seconds. An access token that has expired in the meantime cannot be renewed: `resolveCurrentUser` still shows its user for 1 hour after the expiry (`isStale: true`), then no user. The cookies stay, so the sign-in goes on when Central Auth is back.
+
+`resolveCurrentUser` answers `isUnavailable: true` when there is no user because Central Auth could not be reached. Nobody refused the sign-in then, so do not sign the person out: show a page that says to try again.
+
+**When you update to 0.10.0**, check what your protected layout does without a user. If it goes to a login page that calls `/api/auth/logout`, handle `isUnavailable` first, or a short outage deletes the cookies that this version keeps.
+
 #### Token Verification
 
 | Function | Signature | Description |

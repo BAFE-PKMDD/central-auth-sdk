@@ -147,6 +147,10 @@ export async function verifyAccessToken(
     if (isExpired && config.allowExpired) {
       try {
         const payload = decodeJwt(token)
+        const expiredForSeconds = Date.now() / 1000 - (payload.exp ?? 0)
+        if (expiredForSeconds > (config.maxExpiredAgeSeconds ?? Infinity)) {
+          return { success: false, error: message, isExpired: true }
+        }
         const mapped = mapJwtPayload(payload)
         if (!mapped) {
           return {

@@ -13,6 +13,19 @@ export const DEFAULT_TTL_FALLBACK_SECONDS = 300
 /** Central Auth JWKS endpoint path. */
 export const JWKS_ENDPOINT_PATH = '/api/auth/jwks'
 
+/** How long (ms) the last loaded keys may be used while Central Auth cannot be reached (24 hours). */
+export const JWKS_MAX_STALE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * How long (seconds) after its expiry an access token may still show who is
+ * signed in while Central Auth cannot be reached (1 hour). Nobody can tell then
+ * whether that person was signed out or banned in the meantime.
+ */
+export const MAX_EXPIRED_SESSION_SECONDS = 60 * 60
+
+/** How long (ms) to wait after a failed reload of the keys before trying again. */
+export const JWKS_RETRY_PAUSE_MS = 30_000
+
 /** Central Auth token exchange endpoint path. */
 export const TOKEN_EXCHANGE_ENDPOINT_PATH = '/api/token/exchange'
 

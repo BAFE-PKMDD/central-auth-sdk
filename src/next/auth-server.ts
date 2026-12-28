@@ -1,6 +1,7 @@
 import {
   DEFAULT_COOKIE_MAX_AGE_SECONDS,
   DEFAULT_REFRESH_GRACE_MS,
+  MAX_EXPIRED_SESSION_SECONDS,
 } from '../constants'
 import { getCachedJWKS } from '../server/jwks'
 import { verifyAccessToken } from '../server/verify-token'
@@ -13,6 +14,13 @@ import type {
 } from './types'
 
 const DEFAULT_PROACTIVE_BUFFER_MS = 15_000
+
+/** Nobody can tell who this is now. The cookies stay for when somebody can. */
+const UNAVAILABLE: ResolvedUserResult = {
+  user: null,
+  isStale: false,
+  isUnavailable: true,
+}
 
 /**
  * Decode ONLY the numeric finite `exp` claim from a JWT string to decide
@@ -200,6 +208,7 @@ export function createNextAuthServer(
       audience: clientId,
       jwks: getAppJwks(),
       allowExpired,
+      maxExpiredAgeSeconds: MAX_EXPIRED_SESSION_SECONDS,
     })
   }
 
@@ -225,6 +234,9 @@ export function createNextAuthServer(
             isStale: !setTokenSuccess || !setRefreshSuccess,
           }
         }
+        // The new tokens are good as far as anyone knows: keep them for the
+        // next request, which checks them again
+        if (isNetworkError(verifyResult.error)) return UNAVAILABLE
       }
       return null
     } catch (err) {
@@ -233,7 +245,7 @@ export function createNextAuthServer(
         if (staleResult.success) {
           return { user: staleResult.payload, isStale: true }
         }
-        return { user: null, isStale: false }
+        return UNAVAILABLE
       }
       await clearCookies()
       return { user: null, isStale: false }
@@ -266,12 +278,10 @@ export function createNextAuthServer(
           const msg = err instanceof Error ? err.message : ''
           console.error('[Auth] Silent refresh failed in getCurrentUser:', msg)
 
-          if (isNetworkError(err)) {
-            isStale = true
-          } else {
-            await clearCookies()
-            return { user: null, isStale: false }
-          }
+          // Only a refused refresh token ends the sign-in
+          if (isNetworkError(err)) return UNAVAILABLE
+          await clearCookies()
+          return { user: null, isStale: false }
         }
       }
     }
@@ -287,7 +297,7 @@ export function createNextAuthServer(
       return { user: result.payload, isStale }
     }
 
-    const isNetError = isNetworkError(result.error)
+    let verifyError = result.error
 
     // 3. Expired JWT recovery via refresh (or SWR stale verification on outage)
     if (result.isExpired && !isStale) {
@@ -296,7 +306,7 @@ export function createNextAuthServer(
     }
 
     // 4. Network error during initial JWKS check — attempt refresh or cached-JWKS SWR
-    if (isNetError && !isStale) {
+    if (isNetworkError(verifyError) && !isStale) {
       const recovered = await recoverWithRefresh(token)
       if (recovered) return recovered
 
@@ -304,8 +314,12 @@ export function createNextAuthServer(
       if (staleResult.success) {
         return { user: staleResult.payload, isStale: true }
       }
+      verifyError = staleResult.error
     }
 
+    // Keys that could not be loaded say nothing about the token, so only a
+    // refused token ends the sign-in
+    if (isNetworkError(verifyError)) return UNAVAILABLE
     await clearCookies()
     return { user: null, isStale: false }
   }

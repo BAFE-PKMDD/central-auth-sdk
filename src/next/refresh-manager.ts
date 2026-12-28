@@ -1,6 +1,6 @@
 import { DEFAULT_REFRESH_GRACE_MS } from '../constants'
 import { proxyTokenRefresh } from '../server/refresh-token'
-import type { TokenRefreshResponse } from '../types'
+import { CentralAuthError, type TokenRefreshResponse } from '../types'
 import type { RefreshManager, RefreshManagerConfig } from './types'
 
 const NETWORK_ERROR_PATTERNS = [
@@ -20,15 +20,24 @@ const NETWORK_ERROR_PATTERNS = [
   '503',
   '502',
   '504',
+  // A lost connection, as Bun words it
+  'econnreset',
+  'socket connection was closed',
 ]
 
 /**
- * Checks whether an error is transient / network-related (e.g. Central Auth downtime,
- * connection refused, DNS failure, or gateway 502/503/504).
+ * Checks whether an error is a fault (Central Auth is away, the network, DNS, a
+ * certificate, too many requests, public keys that could not be loaded) and not
+ * a refusal. A refusal always comes as JSON from the token endpoint itself, so
+ * an answer that is not JSON, or only a part of one, is a fault as well.
  * Safe for use in Edge middleware as well as Node / Bun runtimes.
  */
 export function isNetworkError(err: unknown): boolean {
   if (!err) return false
+  if (err instanceof CentralAuthError) {
+    const status = err.status ?? 0
+    return err.code !== 'API_ERROR' || status === 429 || status >= 500
+  }
   const msg = (err instanceof Error ? err.message : String(err)).toLowerCase()
   return NETWORK_ERROR_PATTERNS.some((pattern) => msg.includes(pattern))
 }

@@ -77,6 +77,13 @@ export function createAuthRouteHandlers<
     return response
   }
 
+  function serviceUnavailable(): TResponse {
+    return nextResponse.json(
+      { error: 'Service temporarily unavailable' },
+      { status: 503 },
+    )
+  }
+
   async function login(request: NextRequestLike): Promise<TResponse> {
     const origin = getRequestOrigin({
       request,
@@ -218,6 +225,10 @@ export function createAuthRouteHandlers<
           '[API/Refresh] Verification of refreshed token failed:',
           verifyResult.error,
         )
+        // The keys could not be loaded, so nobody refused the new tokens: keep them
+        if (isNetworkError(verifyResult.error)) {
+          return serviceUnavailable()
+        }
         await authServer.clearCookies()
         return nextResponse.json(
           { error: 'Verification failed' },
@@ -245,10 +256,7 @@ export function createAuthRouteHandlers<
       }
 
       if (isNetworkError(err)) {
-        return nextResponse.json(
-          { error: 'Service temporarily unavailable' },
-          { status: 503 },
-        )
+        return serviceUnavailable()
       }
 
       await authServer.clearCookies()
@@ -281,7 +289,8 @@ export function createAuthRouteHandlers<
   }
 
   async function session(): Promise<TResponse> {
-    const { user, isStale } = await getCurrentUser()
+    const { user, isStale, isUnavailable } = await getCurrentUser()
+    if (isUnavailable) return serviceUnavailable()
     if (!user) {
       return nextResponse.json({ authenticated: false }, { status: 401 })
     }

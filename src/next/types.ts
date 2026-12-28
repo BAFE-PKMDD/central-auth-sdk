@@ -82,6 +82,11 @@ export type OAuthPkceParams = {
 export type ResolvedUserResult = {
   user: JWTPayload | null
   isStale: boolean
+  /**
+   * True when there is no user because Central Auth could not be reached. The
+   * sign-in was not refused and its cookies are kept, so do not sign out.
+   */
+  isUnavailable?: boolean
 }
 
 /** Configuration for `createRefreshManager`. */

@@ -1,6 +1,6 @@
 {
   "name": "@bafe-pkmdd/central-auth-sdk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Framework-agnostic JavaScript SDK for Central Auth — token management, JWT verification, refresh flow, and Next.js utilities.",
   "type": "module",
   "main": "./dist/index.cjs",
